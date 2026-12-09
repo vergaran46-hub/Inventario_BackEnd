@@ -7,6 +7,7 @@ from .models import Producto, Categoria, Etiqueta, Movimiento
  
  
 LIMITE_STOCK = 100
+LIMITE_DESCRIPCION = 300
 MINIMO_AL_CREAR = 1
  
  
@@ -57,6 +58,12 @@ class ProductoForm(forms.ModelForm):
         if nombre.isdigit():
             raise forms.ValidationError('El nombre debe incluir letras, no solo números.')
         return nombre
+ 
+    def clean_descripcion(self):
+        descripcion = self.cleaned_data['descripcion'].strip()
+        if len(descripcion) > LIMITE_DESCRIPCION:
+            raise forms.ValidationError(f'La descripción puede tener hasta {LIMITE_DESCRIPCION} caracteres.')
+        return descripcion
  
     def clean_stock_actual(self):
         cantidad = self.cleaned_data['stock_actual']
@@ -143,6 +150,8 @@ class MovimientoForm(forms.ModelForm):
             self.add_error('motivo', 'Una salida solo puede ser por venta o uso interno.')
         if tipo == 'SALIDA' and producto and cantidad and cantidad > producto.stock_actual:
             self.add_error('cantidad', f'Hay {producto.stock_actual} unidades y se piden {cantidad}.')
+        if tipo == 'ENTRADA' and producto and cantidad and producto.stock_actual + cantidad > LIMITE_STOCK:
+            self.add_error('cantidad', f'Hay {producto.stock_actual} unidades y el máximo es {LIMITE_STOCK}.')
         return datos
  
  
