@@ -179,7 +179,7 @@ def reporte(request):
     ventas = Movimiento.objects.filter(motivo='VENTA', fecha__gte=inicio, fecha__lte=fin)
 
     productos = Producto.objects.order_by('nombre')
-    if producto_id:
+    if producto_id.isdigit():
         elegidos = productos.filter(pk=producto_id)
     else:
         elegidos = productos
