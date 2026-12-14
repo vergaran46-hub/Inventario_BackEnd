@@ -1,5 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.conf import settings
 from django.contrib import messages
+from django.core.mail import send_mail
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordChangeView
 from django.contrib.messages.views import SuccessMessageMixin
@@ -10,11 +12,43 @@ from django.db.models import Q, ProtectedError
 from django.urls import reverse_lazy
 from django.utils import timezone
 from datetime import datetime, time, timedelta
+from urllib.parse import urlencode
+from urllib.request import urlopen
 from .models import Producto, Categoria, Etiqueta, Movimiento
 from .forms import ProductoForm, RegistroForm, PerfilForm, CategoriaForm, EtiquetaForm, MovimientoForm
 
 
 VENTAS_PARA_COMPRAR = 5
+
+
+# ---------- NOTIFICACIONES ----------
+
+def enviar_correo(asunto, texto):
+    if not (settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD and settings.EMAIL_DESTINO):
+        raise ValueError('Faltan las variables del correo')
+    send_mail(asunto, texto, settings.DEFAULT_FROM_EMAIL, [settings.EMAIL_DESTINO])
+
+
+def enviar_telegram(texto):
+    if not (settings.TELEGRAM_TOKEN and settings.TELEGRAM_CHAT_ID):
+        raise ValueError('Faltan las variables de Telegram')
+    url = f'https://api.telegram.org/bot{settings.TELEGRAM_TOKEN}/sendMessage'
+    datos = urlencode({'chat_id': settings.TELEGRAM_CHAT_ID, 'text': texto}).encode()
+    urlopen(url, datos, timeout=10)
+
+
+def avisar_stock_bajo(request, producto):
+    if producto.stock_actual > producto.stock_minimo:
+        return
+    texto = f'Stock bajo: {producto.nombre}. Stock actual: {producto.stock_actual}. Stock mínimo: {producto.stock_minimo}.'
+    try:
+        enviar_correo(f'Stock bajo: {producto.nombre}', texto)
+    except Exception:
+        messages.error(request, 'No se pudo enviar el aviso de stock bajo por correo.')
+    try:
+        enviar_telegram(texto)
+    except Exception:
+        messages.error(request, 'No se pudo enviar el aviso de stock bajo por Telegram.')
 
 
 # ---------- Inicio ----------
@@ -47,6 +81,8 @@ def movimiento_crear(request):
                 producto.save()
                 movimiento.save()
             messages.success(request, f'Listo: ahora quedan {producto.stock_actual} unidades de {producto.nombre}.')
+            if movimiento.tipo == 'SALIDA':
+                avisar_stock_bajo(request, producto)
             return redirect('inicio')
         messages.error(request, 'Revisa los datos del formulario.')
     else:
@@ -142,6 +178,8 @@ def producto_editar(request, pk):
         if form.is_valid():
             form.save()
             messages.success(request, 'Producto actualizado.')
+            if 'stock_actual' in form.changed_data or 'stock_minimo' in form.changed_data:
+                avisar_stock_bajo(request, producto)
             return redirect('producto_detalle', pk=producto.pk)
         messages.error(request, 'Revisa los datos del formulario.')
     else:
