@@ -8,7 +8,13 @@
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
+    {% if repetido %}
+    <p class="aviso">Ya existe un producto con ese nombre. ¿Quieres agregarlo igualmente?</p>
+    {% endif %}
     <button class="btn" type="submit">Guardar</button>
+    {% if repetido %}
+    <button class="btn btn-peligro" type="submit" name="confirmar" value="{{ form.cleaned_data.nombre }}">Agregar de todas formas</button>
+    {% endif %}
     <a class="btn btn-claro" href="{% url 'home' %}">Cancelar</a>
   </form>
 </div>

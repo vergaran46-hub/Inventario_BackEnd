@@ -181,6 +181,7 @@ form input[type="text"],
 form input[type="email"],
 form input[type="password"],
 form input[type="number"],
+form input[type="date"],
 form select,
 form textarea {
   width: 100%;
@@ -188,6 +189,11 @@ form textarea {
   border: 1px solid #c9b9a8;
   border-radius: 8px;
   font: inherit;
+}
+
+form input[type="date"] {
+  height: 47px;
+  background: #fff;
 }
 
 form input:focus,
@@ -230,6 +236,21 @@ button:focus {
 
 .buscador select {
   width: auto;
+}
+
+.buscador label input[type="date"],
+.buscador label select {
+  display: block;
+}
+
+.buscador label input[type="date"] {
+  width: 160px;
+}
+
+.buscador label,
+.buscador label + .btn {
+  align-self: flex-end;
+  margin-bottom: 0;
 }
 
 .etiqueta {

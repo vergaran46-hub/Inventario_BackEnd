@@ -50,6 +50,10 @@ class ProductoForm(forms.ModelForm):
         self.fields['etiquetas'].queryset = Etiqueta.objects.order_by('nombre')
         if self.instance.pk is None:
             self.fields['stock_actual'].widget.attrs['min'] = MINIMO_AL_CREAR
+
+    def nombre_repetido(self):
+        nombre = self.cleaned_data['nombre']
+        return self.instance.pk is None and Producto.objects.filter(nombre__iexact=nombre).exists()
  
     def clean_nombre(self):
         nombre = self.cleaned_data['nombre'].strip()

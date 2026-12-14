@@ -113,19 +113,23 @@ def producto_detalle(request, pk):
 
 @login_required
 def producto_crear(request):
+    repetido = False
     if request.method == 'POST':
         form = ProductoForm(request.POST)
         if form.is_valid():
-            producto = form.save(commit=False)
-            producto.usuario = request.user
-            producto.save()
-            form.save_m2m()   
-            messages.success(request, 'Producto creado correctamente.')
-            return redirect('home')
-        messages.error(request, 'Revisa los datos del formulario.')
+            repetido = form.nombre_repetido() and request.POST.get('confirmar') != form.cleaned_data['nombre']
+            if not repetido:
+                producto = form.save(commit=False)
+                producto.usuario = request.user
+                producto.save()
+                form.save_m2m()
+                messages.success(request, 'Producto creado correctamente.')
+                return redirect('home')
+        else:
+            messages.error(request, 'Revisa los datos del formulario.')
     else:
         form = ProductoForm()
-    return render(request, 'inventario/producto_form.html', {'form': form, 'titulo': 'Agregar un producto'})
+    return render(request, 'inventario/producto_form.html', {'form': form, 'titulo': 'Agregar un producto', 'repetido': repetido})
 
 
 @login_required
