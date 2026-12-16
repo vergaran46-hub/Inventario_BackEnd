@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Q, ProtectedError
 from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.html import format_html
 from datetime import datetime, time, timedelta
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -23,17 +24,54 @@ VENTAS_PARA_COMPRAR = 5
 
 # ---------- NOTIFICACIONES ----------
 
-def enviar_correo(asunto, texto):
+def enviar_correo(asunto, texto, diseno=None):
     if not (settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD and settings.EMAIL_DESTINO):
         raise ValueError('Faltan las variables del correo')
-    send_mail(asunto, texto, settings.DEFAULT_FROM_EMAIL, [settings.EMAIL_DESTINO])
+    send_mail(asunto, texto, settings.DEFAULT_FROM_EMAIL, [settings.EMAIL_DESTINO], html_message=diseno)
+
+
+def disenar_correo(producto):
+    return format_html(
+        '<div style="background:#faf6f2;padding:32px 12px;font-family:Arial,sans-serif;color:#333533">'
+        '<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="width:100%;max-width:480px;background:#ffffff;border:1px solid #E5D6C8;border-radius:12px">'
+        '<tr><td style="background:#CB8C90;border-radius:11px 11px 0 0;padding:20px;text-align:center;color:#ffffff;font-family:Georgia,serif;font-size:24px">RG Beauty Spa</td></tr>'
+        '<tr><td style="padding:28px 24px;text-align:center">'
+        '<div style="color:#B5483F;font-size:13px;font-weight:bold;letter-spacing:2px">STOCK BAJO</div>'
+        '<div style="font-family:Georgia,serif;font-size:28px;margin:8px 0 24px">{}</div>'
+        '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;text-align:center">'
+        '<tr><td style="width:48%;background:#f7e9e8;border-radius:10px;padding:16px">'
+        '<div style="font-size:36px;font-weight:bold;color:#B5483F">{}</div>'
+        '<div style="font-size:13px">Quedan</div></td>'
+        '<td style="width:4%"></td>'
+        '<td style="width:48%;background:#eef3e8;border-radius:10px;padding:16px">'
+        '<div style="font-size:36px;font-weight:bold">{}</div>'
+        '<div style="font-size:13px">Mínimo</div></td></tr>'
+        '</table>'
+        '<div style="font-size:15px;margin-top:24px">Es momento de reponer este producto.</div>'
+        '</td></tr>'
+        '<tr><td style="border-top:1px solid #E5D6C8;padding:14px;text-align:center;font-size:12px;color:#8a8580">Aviso automático del inventario</td></tr>'
+        '</table></div>',
+        producto.nombre, producto.stock_actual, producto.stock_minimo
+    )
+
+
+def disenar_telegram(producto):
+    return format_html(
+        '🌸 <b>RG Beauty Spa</b>\n\n'
+        '⚠️ <b>STOCK BAJO</b>\n'
+        '🧴 <b>{}</b>\n\n'
+        '📦 Quedan: <b>{}</b>\n'
+        '📉 Mínimo: <b>{}</b>\n\n'
+        '🛒 <i>Es momento de reponer este producto.</i>',
+        producto.nombre, producto.stock_actual, producto.stock_minimo
+    )
 
 
 def enviar_telegram(texto):
     if not (settings.TELEGRAM_TOKEN and settings.TELEGRAM_CHAT_ID):
         raise ValueError('Faltan las variables de Telegram')
     url = f'https://api.telegram.org/bot{settings.TELEGRAM_TOKEN}/sendMessage'
-    datos = urlencode({'chat_id': settings.TELEGRAM_CHAT_ID, 'text': texto}).encode()
+    datos = urlencode({'chat_id': settings.TELEGRAM_CHAT_ID, 'text': texto, 'parse_mode': 'HTML'}).encode()
     urlopen(url, datos, timeout=10)
 
 
@@ -42,11 +80,11 @@ def avisar_stock_bajo(request, producto):
         return
     texto = f'Stock bajo: {producto.nombre}. Stock actual: {producto.stock_actual}. Stock mínimo: {producto.stock_minimo}.'
     try:
-        enviar_correo(f'Stock bajo: {producto.nombre}', texto)
+        enviar_correo(f'Stock bajo: {producto.nombre}', texto, disenar_correo(producto))
     except Exception:
         messages.error(request, 'No se pudo enviar el aviso de stock bajo por correo.')
     try:
-        enviar_telegram(texto)
+        enviar_telegram(disenar_telegram(producto))
     except Exception:
         messages.error(request, 'No se pudo enviar el aviso de stock bajo por Telegram.')
 
